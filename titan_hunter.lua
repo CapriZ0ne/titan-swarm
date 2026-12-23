@@ -5,7 +5,7 @@ local id=os.getComputerID()
 assert(homes[id], 'ID no calibrado')
 rednet.open('right')
 local x,y,z,dir=homes[id],-6,5,0 -- sur, oeste, norte, este
-local dx,dz={[0]=0,-1,0,1},{[0]=1,0,-1,0}
+local dx,dz={[0]=0,[1]=-1,[2]=0,[3]=1},{[0]=1,[1]=0,[2]=-1,[3]=0}
 local goal,last=nil,0
 local file='titan_position'
 if fs.exists(file) then local f=fs.open(file,'r'); local p=textutils.unserialize(f.readAll()); f.close(); if p then x,y,z,dir=p.x,p.y,p.z,p.dir end end
