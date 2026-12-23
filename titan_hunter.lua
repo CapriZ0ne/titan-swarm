@@ -1,6 +1,6 @@
 -- TITAN SWARM 1.1 experimental
 local core=6
-local homes={[3]=0,[7]=-2,[8]=-4}
+local homes={[11]=0,[7]=-2,[10]=-4}
 local id=os.getComputerID()
 assert(homes[id], 'ID no calibrado')
 rednet.open('right')
