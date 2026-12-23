@@ -1,4 +1,4 @@
--- TITAN SWARM 1.2 Combat Priority
+-- TITAN SWARM 1.3 Adaptive Hunter
 local core=6
 local homes={[11]=0,[7]=-2,[10]=-4}
 local id=os.getComputerID()
@@ -13,46 +13,67 @@ if fs.exists(file) then local f=fs.open(file,'r'); local p=textutils.unserialize
 local function save() local f=fs.open(file,'w'); f.write(textutils.serialize({x=x,y=y,z=z,dir=dir})); f.close() end
 local function face(d) while dir~=d do if (d-dir)%4==3 then if not turtle.turnLeft() then return false end; dir=(dir+3)%4 else if not turtle.turnRight() then return false end; dir=(dir+1)%4 end; save() end return true end
 local function status(err) rednet.send(core,{kind='status',x=x,y=y,z=z,dir=dir,fuel=turtle.getFuelLevel(),error=err,hits=hits},'titan') end
-local function step(g)
- local ok,err
- if g.attack then
-  local a,b,c=g.tx-x,g.tz-z,g.ty-y
-  if math.abs(a)+math.abs(b)<=3 and math.abs(c)<=1 then
-   if a==0 and b==0 and c~=0 then
-    if c>0 then ok=turtle.attackUp() else ok=turtle.attackDown() end
-   elseif a~=0 or b~=0 then
-    local d=math.abs(a)>math.abs(b) and (a>0 and 3 or 1) or (b>0 and 0 or 2)
-    if face(d) then ok=turtle.attack() end
-   end
-   if ok then hits=hits+1; return nil end
-  end
- end
- if y<g.y then ok,err=turtle.up(); if ok then y=y+1 end
- elseif y>g.y then ok,err=turtle.down(); if ok then y=y-1 end
- elseif x~=g.x or z~=g.z then
-  local d= x~=g.x and (x<g.x and 3 or 1) or (z<g.z and 0 or 2)
-  if not face(d) then return 'giro fallido' end
-  ok,err=turtle.forward(); if ok then x=x+dx[dir]; z=z+dz[dir] end
- else
-  if g.attack then
-   if g.ty>y then ok,err=turtle.attackUp() elseif g.ty<y then ok,err=turtle.attackDown() else
-    local a,b=g.tx-x,g.tz-z; local d=math.abs(a)>math.abs(b) and (a>0 and 3 or 1) or (b>0 and 0 or 2)
-    if not face(d) then return 'giro fallido' end; ok,err=turtle.attack()
-   end
-   if ok then hits=hits+1; return nil else return err end
-  end
-  return nil
- end
- if ok then save() else
-  if g.attack and y==g.y then
-   local a,b=g.tx-x,g.tz-z
-   if math.abs(a)+math.abs(b)<=3 then
-    local d=math.abs(a)>math.abs(b) and (a>0 and 3 or 1) or (b>0 and 0 or 2)
-    if face(d) and turtle.attack() then hits=hits+1; return nil end
+local blocked,visited={},{}
+local function key(a,b,c) return a..','..b..','..c end
+local function distance(a,b,c,g) return math.abs(a-g.x)+math.abs(b-g.y)+math.abs(c-g.z) end
+local function route(g)
+ local q={{x=x,y=y,z=z,cost=0}}, seen={}
+ local best=nil
+ for i=1,160 do
+  if #q==0 then break end
+  table.sort(q,function(a,b) return a.cost+distance(a.x,a.y,a.z,g)<b.cost+distance(b.x,b.y,b.z,g) end)
+  local n=table.remove(q,1)
+  local k=key(n.x,n.y,n.z)
+  if not seen[k] then
+   seen[k]=true
+   if n.first and (not best or distance(n.x,n.y,n.z,g)<distance(best.x,best.y,best.z,g)) then best=n end
+   if distance(n.x,n.y,n.z,g)==0 then return n.first end
+   for d=0,5 do
+    local a,b,c=n.x+(dx[d] or 0),n.y+(d==4 and 1 or d==5 and -1 or 0),n.z+(dz[d] or 0)
+    local nk=key(a,b,c)
+    if not seen[nk] and (blocked[nk] or 0)<=os.clock() and math.abs(b-g.y)<=2 and math.abs(a-x)+math.abs(c-z)<=10 then
+     q[#q+1]={x=a,y=b,z=c,cost=n.cost+1,first=n.first or d}
+    end
    end
   end
-  return err
  end
+ return best and best.first
 end
-save(); print('TITAN '..id..' v1.2 listo'); status()
-parallel.waitForAny(function() while true do local sender,m=rednet.receive('titan'); if sender==core and type(m)=='table' then if m.kind=='stop' then goal=nil; status() elseif m.kind=='goal' then goal=m; last=os.clock() elseif m.kind=='status' then status() end end end end,function() while true do if goal and os.clock()-last<3 then local err=step(goal); status(err) end; sleep(0.15) end end)
+local function step(g)
+ local a,b,c=(g.tx or g.x)-x,(g.ty or g.y)-y,(g.tz or g.z)-z
+ if g.attack and math.abs(a)+math.abs(c)<=4 and math.abs(b)<=2 then
+  local dirs={}
+  for d=0,3 do
+   if a*dx[d]+c*dz[d]>0 then dirs[#dirs+1]=d end
+  end
+  table.sort(dirs,function(d,e) return a*dx[d]+c*dz[d]>a*dx[e]+c*dz[e] end)
+  for _,d in ipairs(dirs) do
+   if face(d) and turtle.attack() then hits=hits+1; return nil end
+  end
+  if math.abs(a)+math.abs(c)<=1 then
+   if b>0 and turtle.attackUp() or b<0 and turtle.attackDown() then hits=hits+1; return nil end
+  end
+ end
+ local dest={x=g.x,y=g.y,z=g.z}
+ if g.attack and x==g.x and y==g.y and z==g.z then
+  local options={}
+  for d=0,3 do
+   local nx,nz=x+dx[d],z+dz[d]
+   if (blocked[key(nx,y,nz)] or 0)<=os.clock() then
+    options[#options+1]={x=nx,y=y,z=nz,score=math.abs(nx-g.tx)+math.abs(nz-g.tz)+2*(visited[key(nx,y,nz)] or 0)}
+   end
+  end
+  table.sort(options,function(a,b) return a.score<b.score end)
+  if options[1] then dest=options[1] else return 'sin posicion alternativa' end
+ end
+ if x==dest.x and y==dest.y and z==dest.z then return nil end
+ local d=route(dest)
+ if d==nil then return 'ruta bloqueada' end
+ local nx,ny,nz=x+(dx[d] or 0),y+(d==4 and 1 or d==5 and -1 or 0),z+(dz[d] or 0)
+ local ok,err
+ if d==4 then ok,err=turtle.up() elseif d==5 then ok,err=turtle.down() elseif face(d) then ok,err=turtle.forward() end
+ if ok then x,y,z=nx,ny,nz; visited[key(x,y,z)]=(visited[key(x,y,z)] or 0)+1; save()
+ else blocked[key(nx,ny,nz)]=os.clock()+5; return err or 'movimiento bloqueado' end
+end
+save(); print('TITAN '..id..' v1.3 listo'); status()
+parallel.waitForAny(function() while true do local sender,m=rednet.receive('titan'); if sender==core and type(m)=='table' then if m.kind=='stop' then goal=nil; status() elseif m.kind=='goal' then goal=m; last=os.clock() elseif m.kind=='status' then status() end end end end,function() while true do if goal and os.clock()-last<3 then local err=step(goal); status(err) else status() end; sleep(0.3) end end)
