@@ -1,6 +1,6 @@
 -- TITAN SWARM 1.1 experimental
-local ids={3,7,8}
-local homes={[3]=0,[7]=-2,[8]=-4}
+local ids={11,7,10}
+local homes={[11]=0,[7]=-2,[10]=-4}
 assert(os.getComputerID()==6,'CORE debe tener ID 6')
 rednet.open('right')
 local d=assert(peripheral.wrap('left'),'Detector ausente')
