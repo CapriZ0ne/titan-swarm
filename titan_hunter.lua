@@ -17,7 +17,7 @@ local blocked,visited={},{}
 local function key(a,b,c) return a..','..b..','..c end
 local function distance(a,b,c,g) return math.abs(a-g.x)+math.abs(b-g.y)+math.abs(c-g.z) end
 local function route(g)
- local q={{x=x,y=y,z=z,cost=0}}, seen={}
+ local q, seen = {{x=x,y=y,z=z,cost=0}}, {}
  local best=nil
  for i=1,160 do
   if #q==0 then break end
