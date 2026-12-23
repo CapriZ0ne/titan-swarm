@@ -1,6 +1,6 @@
--- TITAN SWARM 1.0 experimental
+-- TITAN SWARM 1.1 experimental
 local core=6
-local homes={[3]=0,[7]=2,[8]=4}
+local homes={[3]=0,[7]=-2,[8]=-4}
 local id=os.getComputerID()
 assert(homes[id], 'ID no calibrado')
 rednet.open('right')
@@ -26,7 +26,7 @@ local function step(g)
     local a,b=g.tx-x,g.tz-z; local d=math.abs(a)>math.abs(b) and (a>0 and 3 or 1) or (b>0 and 0 or 2)
     if not face(d) then return 'giro fallido' end; ok,err=turtle.attack()
    end
-   return ok and nil or err
+   if ok then return nil else return err end
   end
   return nil
  end
