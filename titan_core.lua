@@ -29,6 +29,47 @@ local function tick()
  end
 end
 print('TITAN CORE v1.4 listo. ataca a ignis | asalto a ignis | detente | regresa | estado')
-parallel.waitForAny(function() while true do local s,m=rednet.receive('titan'); if homes[s] and type(m)=='table' and m.kind=='status' then m.seen=os.clock(); reports[s]=m end end end,function() while true do local ok,err=pcall(tick); if not ok then stop(); mode='stop'; print(err) end; sleep(0.25) end end,function() while true do write('> '); local c=read():lower(); local hold=c:match('^asalto a (.+) if name then target=aliases[name] or name; missed=0; fixedYaw=nil; targetUUID=nil; mode=hold and 'hold' or 'hunt' elseif c=='detente' then mode='stop'; stop() elseif c=='regresa' then mode='return' elseif c=='estado' then for _,id in ipairs(ids) do local p=reports[id]; if p and os.clock()-(p.seen or 0)<5 then print(id,p.x,p.y,p.z,p.fuel,p.error or 'OK','hits='..tostring(p.hits or 0),p.state or '?') else print(id,'sin respuesta') end; send(id,{kind='status'}) end elseif c=='salir' then stop(); return else print('Orden desconocida') end end end)
-); local name=c:match('^ataca a (.+) if name then target=aliases[name] or name; missed=0; fixedYaw=nil; targetUUID=nil; mode='hunt' elseif c=='detente' then mode='stop'; stop() elseif c=='regresa' then mode='return' elseif c=='estado' then for _,id in ipairs(ids) do local p=reports[id]; if p and os.clock()-(p.seen or 0)<5 then print(id,p.x,p.y,p.z,p.fuel,p.error or 'OK','hits='..tostring(p.hits or 0)) else print(id,'sin respuesta') end; send(id,{kind='status'}) end elseif c=='salir' then stop(); return else print('Orden desconocida') end end end)
-) or hold; if name then target=aliases[name] or name; missed=0; fixedYaw=nil; targetUUID=nil; mode='hunt' elseif c=='detente' then mode='stop'; stop() elseif c=='regresa' then mode='return' elseif c=='estado' then for _,id in ipairs(ids) do local p=reports[id]; if p and os.clock()-(p.seen or 0)<5 then print(id,p.x,p.y,p.z,p.fuel,p.error or 'OK','hits='..tostring(p.hits or 0)) else print(id,'sin respuesta') end; send(id,{kind='status'}) end elseif c=='salir' then stop(); return else print('Orden desconocida') end end end)
+parallel.waitForAny(
+ function()
+  while true do
+   local sender,m=rednet.receive('titan')
+   if homes[sender] and type(m)=='table' and m.kind=='status' then
+    m.seen=os.clock()
+    reports[sender]=m
+   end
+  end
+ end,
+ function()
+  while true do
+   local ok,err=pcall(tick)
+   if not ok then stop(); mode='stop'; print(err) end
+   sleep(0.25)
+  end
+ end,
+ function()
+  while true do
+   write('> ')
+   local c=read():lower()
+   local hold=c:match('^asalto a (.+)$')
+   local name=c:match('^ataca a (.+)$') or hold
+   if name then
+    target=aliases[name] or name
+    missed=0
+    fixedYaw=nil
+    targetUUID=nil
+    mode=hold and 'hold' or 'hunt'
+   elseif c=='detente' then mode='stop'; stop()
+   elseif c=='regresa' then mode='return'
+   elseif c=='estado' then
+    for _,id in ipairs(ids) do
+     local p=reports[id]
+     if p and os.clock()-(p.seen or 0)<5 then
+      print(id,p.x,p.y,p.z,p.fuel,p.error or 'OK','hits='..tostring(p.hits or 0),p.state or '?')
+     else print(id,'sin respuesta') end
+     send(id,{kind='status'})
+    end
+   elseif c=='salir' then stop(); return
+   else print('Orden desconocida') end
+  end
+ end
+)
