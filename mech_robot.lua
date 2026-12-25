@@ -1,4 +1,4 @@
--- TITAN MECH v1 - Turtle receiver (CC:Tweaked)
+-- TITAN MECH v1.1 - Turtle receiver (CC:Tweaked)
 local PROTOCOL = "titan-mech-v1"
 local CONFIG = "/.mech-robot"
 local args = {...}
@@ -77,7 +77,7 @@ local function receiver()
           last = "Conectado"
         end
         lease = now()
-        active = m.selected == os.getComputerID()
+        active = m.squad == true or m.selected == os.getComputerID()
         if not active then pending = nil end
         local mode = type(m.modes) == "table" and m.modes[tostring(os.getComputerID())]
         auto = type(mode) == "table" and mode.auto == true
@@ -112,11 +112,34 @@ local function attack(manual)
     last = reason or "Sin objetivo"
   end
 end
+local nextFuelCheck = 0
+local function autoRefuel()
+  local fuel = turtle.getFuelLevel()
+  if type(fuel) ~= "number" or fuel >= 200 then return end
+  local slot = turtle.getSelectedSlot()
+  for i = 1, 16 do
+    local item = turtle.getItemDetail(i)
+    if item and (item.name == "minecraft:coal" or item.name == "minecraft:charcoal") then
+      turtle.select(i)
+      local limit = turtle.getFuelLimit()
+      local target = math.min(1000, limit)
+      local count = math.min(item.count, math.ceil((target - fuel) / 80))
+      if count > 0 and turtle.refuel(count) then last = "Auto refuel OK" end
+      fuel = turtle.getFuelLevel()
+      if fuel >= target then break end
+    end
+  end
+  turtle.select(slot)
+end
 local function worker()
   while true do
     if now() - lease > 2 then
       if auto or active or pending then last = "Sin enlace" end
       stop()
+    end
+    if now() >= nextFuelCheck then
+      nextFuelCheck = now() + 1
+      autoRefuel()
     end
     local cmd = pending
     pending = nil
@@ -137,7 +160,7 @@ local function screen()
   while true do
     term.clear()
     term.setCursorPos(1, 1)
-    print("TITAN MECH v1")
+    print("TITAN MECH v1.1")
     print("ID: " .. os.getComputerID())
     print("Control: " .. cfg.id)
     print("Enlace: " .. (now() - lease <= 2 and "OK" or "Esperando"))
