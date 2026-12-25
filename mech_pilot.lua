@@ -1,4 +1,4 @@
--- TITAN MECH v1 - Pocket pilot (CC:Tweaked)
+-- TITAN MECH v1.1 - Pocket pilot (CC:Tweaked)
 local PROTOCOL = "titan-mech-v1"
 local CONFIG = "/.mech-pilot"
 local args = {...}
@@ -37,6 +37,7 @@ end
 local session = tostring(os.epoch("utc")) .. ":" .. tostring(math.random(1, 1000000))
 local robots, modes = {}, {}
 local selected, quitting = nil, false
+local squad = false
 local lastSend, lastKey = -100, nil
 local function now() return os.clock() end
 local function packet(kind)
@@ -45,6 +46,7 @@ end
 local function heartbeat()
   local m = packet("heartbeat")
   m.selected = selected
+  m.squad = squad
   m.modes = modes
   rednet.broadcast(m, PROTOCOL)
 end
@@ -112,11 +114,16 @@ local function keyboard()
       return
     elseif key == keys.x then
       stopAll()
+    elseif key == keys.t and not held then
+      rednet.broadcast(packet("release"), PROTOCOL)
+      squad = not squad
+      heartbeat()
     elseif key == keys.q and not held then
+      squad = false
       local ids = onlineIDs()
       local found = 0
       for i, id in ipairs(ids) do if id == selected then found = i end end
-      if #ids > 0 then choose(ids[found % #ids + 1]) end
+      if #ids > 0 then choose(ids[found % #ids + 1]) else heartbeat() end
     elseif selected and robots[selected] and now() - robots[selected].seen <= 2 then
       local m = mode(selected)
       if key == keys.f and not held then
@@ -130,7 +137,11 @@ local function keyboard()
           lastSend, lastKey = now(), key
           local action = packet("action")
           action.action = controls[key]
-          rednet.send(selected, action, PROTOCOL)
+          if squad then
+            for _, id in ipairs(onlineIDs()) do rednet.send(id, action, PROTOCOL) end
+          else
+            rednet.send(selected, action, PROTOCOL)
+          end
         end
       end
     end
@@ -150,14 +161,14 @@ local function draw()
   end
   local ids = onlineIDs()
   local r = selected and robots[selected]
-  row("TITAN MECH v1", colors.cyan)
+  row("TITAN MECH v1.1", colors.cyan)
   row("Control ID: " .. os.getComputerID(), colors.gray)
   row("Online: " .. #ids)
   if r then
     local d, m = r.data, mode(selected)
-    row("PILOTO #" .. selected, colors.lime)
+    row(squad and "SQUAD: TODAS" or ("PILOTO #" .. selected), colors.lime)
     row(d.label)
-    row("Fuel: " .. tostring(d.fuel))
+    row("Fuel #" .. selected .. ": " .. tostring(d.fuel))
     row("Auto: " .. (m.auto and "ON" or "OFF") .. " / " .. m.direction,
       m.auto and colors.orange or colors.gray)
     row("Golpes: " .. tostring(d.hits))
@@ -175,7 +186,7 @@ local function draw()
   row("SPACE/SHIFT: altura")
   row("R: golpe  F: auto")
   row("G: direccion")
-  row("Q: cambiar turtle")
+  row("Q: unidad T: squad")
   row("X: STOP TODAS", colors.red)
   row("Z: salir", colors.gray)
 end
